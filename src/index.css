@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --accent-today: #8F47FF;
+    --accent-workouts: #FF1494;
+    --accent-muscles: #FF611F;
+    --accent-hydration: #00E0FF;
+    --accent-nutrition: #73F233;
+  }
+
+  html, body, #root {
+    height: 100%;
+    background-color: #000000;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overscroll-behavior-y: contain;
+  }
+
+  button, [role="button"] {
+    cursor: pointer;
+    user-select: none;
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+                background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 180ms ease,
+                box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  button:active:not(:disabled), [role="button"]:active {
+    transform: scale(0.94);
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.glass-card {
+  background: linear-gradient(145deg, rgba(6, 6, 8, 0.96), rgba(0, 0, 0, 0.99));
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.95);
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-4px) scale(1.03); }
+}
+
+@keyframes waveSlide {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(200px); }
+}
+
+@keyframes waveSlow {
+  0% { transform: translateX(200px); }
+  100% { transform: translateX(0); }
+}
+
+@keyframes pulseRing {
+  0% { transform: scale(0.85); opacity: 0.7; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.animate-float-slow {
+  animation: floatSlow 3.4s ease-in-out infinite;
+}
+
+.animate-wave-slide {
+  animation: waveSlide 4.2s linear infinite;
+}
+
+.animate-wave-slow {
+  animation: waveSlow 6s linear infinite;
+}
+
+.animate-pulse-ring {
+  animation: pulseRing 1.4s ease-out infinite;
+}
+
+.app-content {
+  padding-top: calc(env(safe-area-inset-top) + 8px);
+  padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+}
+
+.app-tab-bar {
+  padding-top: 4px;
+  padding-bottom: max(6px, env(safe-area-inset-bottom));
+}
+
+.app-tab-bar button {
+  min-height: 44px;
+}
