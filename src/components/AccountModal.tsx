@@ -46,6 +46,8 @@ export const AccountModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
   const exportJson = async () => {
     const payload = {
       exportedAt: new Date().toISOString(),
+      dailySteps: Object.fromEntries(Object.keys(localStorage).filter(key => key.startsWith('emberfit.steps.')).map(key => [key.slice('emberfit.steps.'.length), Number(localStorage.getItem(key))])),
+      preferences: Object.fromEntries(['weightUnit', 'waterUnit', 'emberPersonalityTone', 'hydrationReminderMins'].map(key => [key, localStorage.getItem(key)])),
       userProfiles: await db.userProfiles.toArray(),
       workoutSessions: await db.workoutSessions.toArray(),
       waterLogs: await db.waterLogs.toArray(),
@@ -95,7 +97,7 @@ export const AccountModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
         {/* Cloud Sync Info */}
         <div className="glass-card rounded-2xl p-4 space-y-2.5">
           <div className="flex items-center justify-between text-[11px] font-bold text-white/60">
-            <span>LOCAL STORAGE &amp; SYNC</span>
+            <span>YOUR DATA, ON THIS DEVICE</span>
             <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 text-[9px] font-black">
               $0 FREE PWA
             </span>
@@ -104,7 +106,7 @@ export const AccountModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
             onClick={() => setShowLocalNotice((v) => !v)}
             className="w-full py-2.5 rounded-xl bg-white text-black font-bold text-xs"
           >
-            Connect Cloud Backup (Supabase Ready)
+            Local storage & privacy
           </button>
           {showLocalNotice && (
             <div className="p-2.5 rounded-xl bg-violet-500/15 border border-violet-400/30 text-[11px] text-white/85 flex items-start gap-2">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { StepHistory } from './StepHistory';
 import { Footprints } from 'lucide-react';
 
 const dayKey = () => new Date().toLocaleDateString('en-CA');
@@ -128,7 +129,7 @@ export function StepCounter() {
     } finally { if (alive.current) setPending(false); }
   }
 
-  return <section aria-label="Daily steps" className="glass-card rounded-2xl p-4 space-y-3 border border-emerald-500/25">
+  return <><section aria-label="Daily steps" className="glass-card rounded-2xl p-4 space-y-3 border border-emerald-500/25">
     <div className="flex items-center gap-3">
       <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
         <svg className="absolute inset-0 -rotate-90" viewBox="0 0 48 48" aria-hidden="true">
@@ -161,5 +162,5 @@ export function StepCounter() {
     </form>}
     <p className="text-[10px] text-white/50">Walking mode estimates steps while this screen stays open and unlocked. No Apple Health sync. Distance and calories are estimates.</p>
     {message && <p role="status" className="text-xs text-emerald-200">{message}</p>}
-  </section>;
+  </section><StepHistory today={day} steps={steps} /></>;
 }
