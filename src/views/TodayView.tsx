@@ -1,6 +1,7 @@
 import React from 'react';
+import { StepCounter } from '../components/StepCounter';
 import { motion } from 'framer-motion';
-import { Droplets, Dumbbell, Footprints, Flame, Leaf } from 'lucide-react';
+import { Droplets, Dumbbell, Flame, Leaf } from 'lucide-react';
 import { useAppState } from '../context/AppStateContext';
 import { calculateStreakInfo, getEmberMood, getEmberStage, startOfDayKey } from '../engines/emberEngine';
 import { EmberAvatar, MOOD_COLORS } from '../components/EmberAvatar';
@@ -30,8 +31,6 @@ export const TodayView: React.FC<Props> = ({
     todayWaterMl,
     todayCalories,
     todaySets,
-    todaySteps,
-    stepGoal,
     logWater,
     formatWater,
   } = useAppState();
@@ -91,7 +90,6 @@ export const TodayView: React.FC<Props> = ({
     .toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })
     .toUpperCase();
 
-  const stepProgress = Math.min(1, todaySteps / Math.max(1, stepGoal));
 
   return (
     <div className="space-y-5 pb-40">
@@ -203,37 +201,7 @@ export const TodayView: React.FC<Props> = ({
         </div>
       </motion.div>
 
-      {/* Steps Card */}
-      <div className="glass-card rounded-2xl p-4 flex items-center gap-3.5 border border-emerald-500/25 shadow-[0_6px_20px_rgba(34,197,94,0.08)]">
-        <div className="relative w-12 h-12 rounded-full border-4 border-white/10 flex items-center justify-center shrink-0">
-          <svg className="absolute inset-0 -rotate-90" viewBox="0 0 48 48">
-            <circle
-              cx="24"
-              cy="24"
-              r="20"
-              fill="none"
-              stroke="#22C55E"
-              strokeWidth="4"
-              strokeDasharray={`${stepProgress * 125.6} 125.6`}
-              strokeLinecap="round"
-            />
-          </svg>
-          <Footprints className="w-5 h-5 text-emerald-400" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-xl font-black tabular-nums">{todaySteps.toLocaleString()}</span>
-            <span className="text-[11px] text-white/50">/ {stepGoal.toLocaleString()} steps</span>
-          </div>
-          <div className="text-[11px] text-white/60">
-            {(todaySteps * 0.00075).toFixed(1)} km walked •{' '}
-            <span className="text-emerald-400 font-semibold">~{Math.round(todaySteps * 0.04)} kcal active</span>
-          </div>
-        </div>
-        <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-[10px] font-bold text-emerald-400">
-          ● Syncing
-        </span>
-      </div>
+      <StepCounter />
 
       {/* Quick Actions */}
       <div className="grid grid-cols-3 gap-2.5">

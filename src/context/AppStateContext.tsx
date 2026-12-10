@@ -45,8 +45,6 @@ interface AppStateContextValue {
   setWeightUnit: (u: 'kg' | 'lbs') => void;
   waterUnit: 'ml' | 'oz';
   setWaterUnit: (u: 'ml' | 'oz') => void;
-  todaySteps: number;
-  stepGoal: number;
   simulatedDayOffset: number;
   setSimulatedDayOffset: (d: number) => void;
   effectiveDate: Date;
@@ -98,8 +96,6 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [simulatedDayOffset, setSimulatedDayOffsetState] = useState<number>(
     () => parseInt(localStorage.getItem('simulatedDayOffset') || '0', 10)
   );
-  const [todaySteps] = useState<number>(4250);
-  const [stepGoal] = useState<number>(10000);
 
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [bannerSuccess, setBannerSuccess] = useState<string | null>(null);
@@ -291,8 +287,6 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         setWeightUnit,
         waterUnit,
         setWaterUnit,
-        todaySteps,
-        stepGoal,
         simulatedDayOffset,
         setSimulatedDayOffset,
         effectiveDate,
