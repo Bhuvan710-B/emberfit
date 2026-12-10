@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, CheckCircle2, Droplets, Flame, Leaf, Mic, RotateCcw, Sparkles, X } from 'lucide-react';
 import { AppStateProvider, useAppState } from './context/AppStateContext';
@@ -9,6 +9,7 @@ import { HydrationView } from './views/HydrationView';
 import { FuelAndStashView } from './views/FuelAndStashView';
 import { LogMealModal } from './components/LogMealModal';
 import { db } from './db/database';
+import { clearWorkoutDraft, createWorkoutDraft, readWorkoutDraft, writeWorkoutDraft } from './db/workoutDraft';
 import { OnboardingModal } from './components/OnboardingModal';
 import { EmberCompanionModal } from './components/EmberCompanionModal';
 import { AccountModal } from './components/AccountModal';
@@ -20,7 +21,7 @@ import { LiveIslandPill } from './components/LiveIslandPill';
 
 const AppShell: React.FC = () => {
   const {
-    ready, supplies, effectiveDate, reloadAll, showUndo,
+    ready, supplies, effectiveDate, reloadAll, showUndo, showError,
     hasOnboarded,
     bannerError,
     bannerSuccess,
@@ -45,6 +46,18 @@ const AppShell: React.FC = () => {
   const [liveWorkoutConfig, setLiveWorkoutConfig] = useState<LiveWorkoutConfig | null>(null);
   const [showVoice, setShowVoice] = useState(false);
   const [showMeal, setShowMeal] = useState(false);
+
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    const draft = readWorkoutDraft();
+    if (draft) void db.workoutSessions.get(draft.id).then(saved => {
+      if (cancelled) return;
+      if (saved) clearWorkoutDraft();
+      else setLiveWorkoutConfig(draft.config);
+    }).catch(() => showError('Could not restore your workout. Reload to try again.'));
+    return () => { cancelled = true; };
+  }, [ready, showError]);
 
   if (!ready) {
     return (
@@ -207,7 +220,9 @@ const AppShell: React.FC = () => {
             initialExercise={starterExercise}
             onBegin={(cfg) => {
               setStarterExercise(null);
-              setLiveWorkoutConfig(cfg);
+              if (liveWorkoutConfig) return;
+              try { writeWorkoutDraft(createWorkoutDraft(cfg)); setLiveWorkoutConfig(cfg); }
+              catch { showError('Could not start a recoverable workout. Enable browser storage and try again.'); }
             }}
             onClose={() => setStarterExercise(null)}
           />
@@ -217,6 +232,7 @@ const AppShell: React.FC = () => {
             key="live"
             config={liveWorkoutConfig}
             onOpenVoice={() => setShowVoice(true)}
+            onRestore={() => setLiveWorkoutConfig(liveWorkoutConfig)}
             onClose={() => setLiveWorkoutConfig(null)}
           />
         )}

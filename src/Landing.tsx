@@ -37,7 +37,7 @@ export default function Landing() {
   const downloadButton = <button className="download" onClick={() => void download()}>Download</button>;
   return <div className={`landing ${motionPaused ? 'motion-paused' : ''}`}>
     <div className="landing-top">
-      <header className="landing-nav"><a className="brand" href="#">ember<span>fit.</span></a><nav aria-label="Website"><a href="#features">Features</a><a href="#how">How it works</a><a href="#questions">Questions</a>{downloadButton}</nav></header>
+      <header className="landing-nav"><a className="brand" href="#"><img src="/emberfit-icon.svg" alt="" width="40" height="40"/><span>emberfit</span></a><nav aria-label="Website"><a href="#features">Features</a><a href="#how">How it works</a><a href="#questions">Questions</a>{downloadButton}</nav></header>
       <main>
         <section className="landing-hero">
           <div className="hero-copy"><p className="eyebrow">A LITTLE MORE EVERY DAY</p><h1>Your fitness.<br/>All fired up.</h1><p className="intro">Lift a little stronger. Drink a little more. Fuel your next session. Keep it all together with EmberFit.</p><div className="hero-actions">{downloadButton}<a href="/?app">Open the app</a></div><p className="install-note">Add EmberFit to your home screen.</p></div>
@@ -68,7 +68,7 @@ export default function Landing() {
       ['Does it work offline?','After the app has loaded and cached, you can use its local logging features offline.'],
       ['What can I track?','Workouts, sets, reps, weights, water, meals and pantry supplies. You can also follow your goals and review your logged sessions.'],
     ].map(([q,a])=><details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>
-    <footer><a className="brand" href="#">ember<span>fit.</span></a><h2>Start your next good habit.</h2>{downloadButton}<a href="/?app">Open the app</a><button className="motion-toggle" aria-pressed={motionPaused} onClick={() => setMotionPaused(value => !value)}>{motionPaused ? 'Resume animations' : 'Pause animations'}</button><p>EmberFit · Workouts, water and fuel.</p></footer>
+    <footer><a className="brand" href="#"><img src="/emberfit-icon.svg" alt="" width="40" height="40"/><span>emberfit</span></a><h2>Start your next good habit.</h2>{downloadButton}<a href="/?app">Open the app</a><button className="motion-toggle" aria-pressed={motionPaused} onClick={() => setMotionPaused(value => !value)}>{motionPaused ? 'Resume animations' : 'Pause animations'}</button><p>EmberFit · Workouts, water and fuel.</p></footer>
     <dialog ref={dialog} onCancel={()=>setInstructions(false)} onClose={()=>setInstructions(false)} className="install-dialog"><button className="dialog-close" aria-label="Close install instructions" onClick={()=>{dialog.current?.close();setInstructions(false)}}>×</button><p className="eyebrow">EMBERFIT, ON YOUR HOME SCREEN</p><h2>Add to Home Screen</h2>{ios ? <ol><li>Open this page in Safari.</li><li>Tap <strong>Share</strong> in the browser toolbar or menu.</li><li>Choose <strong>Add to Home Screen</strong>.</li><li>Keep <strong>Open as Web App</strong> enabled, then tap <strong>Add</strong>.</li></ol> : <p>Open your browser menu and choose <strong>Install EmberFit</strong>, <strong>Install app</strong> or <strong>Add to Home Screen</strong>. If your browser doesn’t offer installation, open this site in Chrome or Edge.</p>}<button className="download" onClick={() => { dialog.current?.close(); setInstructions(false); }}>Got it</button></dialog>
   </div>;
 }

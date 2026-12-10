@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Check, Copy, Flame, Mic, Minus, Plus, SkipForward, Timer, Trophy, Zap } from 'lucide-react';
 import { EXERCISE_CATALOG, inferMuscleGroup } from '../engines/exerciseCatalog';
 import { compareWithGhost, type GhostKind } from '../engines/ghostEngine';
+import { clearWorkoutDraft, createWorkoutDraft, readWorkoutDraft, writeWorkoutDraft, type WorkoutDraft } from '../db/workoutDraft';
 import { db, safeUUID } from '../db/database';
 import { useAppState } from '../context/AppStateContext';
 import { EmberAvatar } from './EmberAvatar';
@@ -20,66 +21,51 @@ interface Props {
   config: LiveWorkoutConfig;
   onOpenVoice?: () => void;
   onClose: () => void;
+  onRestore: () => void;
 }
 
-export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClose }) => {
-  const { sessions, effectiveDate, reloadAll, setLiveIsland, showSuccess, showUndo } = useAppState();
+export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClose, onRestore }) => {
+  const { sessions, reloadAll, setLiveIsland, showSuccess, showUndo } = useAppState();
 
-  const [exerciseName, setExerciseName] = useState(config.exerciseName);
-  const [muscle, setMuscle] = useState<MuscleGroup>(config.muscle);
-  const [ghostKind, setGhostKind] = useState<GhostKind>('last');
-  const [gymMode, setGymMode] = useState(false);
+  const [draft, setDraft] = useState(() => readWorkoutDraft() ?? createWorkoutDraft(config));
+  const draftRef = useRef(draft);
+  const finishing = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const [now, setNow] = useState(Date.now);
+  const { exerciseName, ghostKind, gymMode } = draft;
+  const muscle = inferMuscleGroup(exerciseName);
+  const sets = draft.sets.filter(set => set.exerciseName === exerciseName);
   const [showPlates, setShowPlates] = useState(false);
   const [showAddExercise, setShowAddExercise] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const [elapsedSec, setElapsedSec] = useState(0);
-  const [restRemaining, setRestRemaining] = useState(0);
+  const elapsedSec = Math.max(0, Math.floor((now - draft.startedAt) / 1000));
+  const restRemaining = Math.max(0, Math.ceil((draft.restEndsAt - now) / 1000));
 
-  const [sets, setSets] = useState<SetEntry[]>(() =>
-    Array.from({ length: config.sets }, (_, idx) => ({
-      id: safeUUID(),
-      setNumber: idx + 1,
-      exerciseName: config.exerciseName,
-      weightKg: config.weightKg,
-      reps: config.reps,
-      timestamp: new Date().toISOString(),
-      isCompleted: false,
-      isPR: false,
-      isWarmup: false,
-      restSeconds: 60,
-    }))
-  );
-
+  function updateDraft(update: (value: WorkoutDraft) => WorkoutDraft) {
+    if (finishing.current) return;
+    const next = update(draftRef.current);
+    draftRef.current = next;
+    try { writeWorkoutDraft(next); setSaveError(''); }
+    catch { setSaveError('Could not save this workout on your device. Keep the app open and free some browser storage.'); }
+    setDraft(next);
+  }
   useEffect(() => {
-    const id = setInterval(() => setElapsedSec((s) => s + 1), 1000);
-    return () => clearInterval(id);
+    try { writeWorkoutDraft(draftRef.current); }
+    catch { setSaveError('Workout recovery is unavailable because browser storage could not be written.'); }
+    const tick = () => setNow(Date.now());
+    const timer = window.setInterval(tick, 500);
+    document.addEventListener('visibilitychange', tick);
+    window.addEventListener('pageshow', tick);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); window.removeEventListener('pageshow', tick); };
   }, []);
 
   useEffect(() => {
-    if (restRemaining <= 0) return;
-    const id = setInterval(() => {
-      setRestRemaining((r) => {
-        if (r <= 1) {
-          setLiveIsland((prev) => ({ ...prev, isResting: false, restEndTimeMs: undefined }));
-          return 0;
-        }
-        return r - 1;
-      });
-    }, 1000);
-    return () => clearInterval(id);
-  }, [restRemaining, setLiveIsland]);
-
-  useEffect(() => {
-    const completed = sets.filter((s) => s.isCompleted).length;
-    setLiveIsland({
-      mode: 'workout',
-      exerciseName,
-      currentSet: Math.max(1, completed + 1),
-      totalSets: sets.length,
-      isResting: restRemaining > 0,
-      restEndTimeMs: restRemaining > 0 ? Date.now() + restRemaining * 1000 : undefined,
-    });
-  }, [exerciseName, restRemaining, setLiveIsland, sets]);
+    const completed = sets.filter(set => set.isCompleted).length;
+    setLiveIsland({ mode: 'workout', exerciseName,
+      currentSet: Math.min(sets.length, completed + 1), totalSets: sets.length,
+      isResting: restRemaining > 0, restEndTimeMs: restRemaining > 0 ? draft.restEndsAt : undefined });
+  }, [draft, restRemaining, setLiveIsland]);
 
   useEffect(() => {
     let lock: { release: () => Promise<void> } | null = null;
@@ -97,7 +83,7 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
   }, [gymMode]);
 
   const ghost = compareWithGhost(exerciseName, sets, sessions, ghostKind);
-  const completedSets = sets.filter((s) => s.isCompleted);
+  const completedSets = draft.sets.filter((s) => s.isCompleted);
   const totalVolumeKg = completedSets.reduce((a, s) => a + s.weightKg * s.reps, 0);
 
   // Race bar progress (0% -> 100%)
@@ -105,104 +91,66 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
   const racePct = Math.min(92, Math.max(4, Math.round((totalVolumeKg / raceTarget) * 90)));
 
   const toggleSetComplete = (id: string) => {
-    setSets((prev) =>
-      prev.map((s) => {
-        if (s.id !== id) return s;
-        const nextDone = !s.isCompleted;
-        if (nextDone) setRestRemaining(60);
-        return { ...s, isCompleted: nextDone, timestamp: new Date().toISOString() };
-      })
-    );
+    const entry = draftRef.current.sets.find(set => set.id === id);
+    updateDraft(value => ({ ...value, restEndsAt: entry?.isCompleted ? value.restEndsAt : Date.now() + 60000,
+      sets: value.sets.map(set => set.id === id ? { ...set, isCompleted: !set.isCompleted, timestamp: new Date().toISOString() } : set) }));
+    setNow(Date.now());
   };
-
-  const updateSet = (id: string, patch: Partial<SetEntry>) => {
-    setSets((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
-  };
-
+  const updateSet = (id: string, patch: Partial<SetEntry>) => updateDraft(value => ({
+    ...value, sets: value.sets.map(set => set.id === id ? { ...set, ...patch } : set),
+  }));
   const addSetCopy = () => {
     const last = sets[sets.length - 1];
-    setSets((prev) => [
-      ...prev,
-      {
-        id: safeUUID(),
-        setNumber: prev.length + 1,
-        exerciseName,
-        weightKg: last?.weightKg ?? config.weightKg,
-        reps: last?.reps ?? config.reps,
-        timestamp: new Date().toISOString(),
-        isCompleted: false,
-        isPR: false,
-        isWarmup: false,
-        restSeconds: 60,
-      },
-    ]);
+    updateDraft(value => ({ ...value, sets: [...value.sets, {
+      id: safeUUID(), setNumber: sets.length + 1, exerciseName,
+      weightKg: last?.weightKg ?? config.weightKg, reps: last?.reps ?? config.reps,
+      timestamp: new Date().toISOString(), isCompleted: false, isPR: false, isWarmup: false, restSeconds: 60,
+    }] }));
   };
-
   const finishWorkout = async () => {
-    if (completedSets.length === 0) return;
-    const finalSets = completedSets;
-    const session: WorkoutSession = {
-      id: safeUUID(),
-      name: `${exerciseName} Live`,
-      date: effectiveDate.toISOString(),
-      startedAt: new Date(Date.now() - elapsedSec * 1000).toISOString(),
-      completedAt: effectiveDate.toISOString(),
-      durationSeconds: Math.max(60, elapsedSec),
-      isCompleted: true,
-      notes: '',
-      exercises: [
-        {
-          id: safeUUID(),
-          exerciseName,
-          primaryMuscle: muscle,
-          orderIndex: 0,
-          sets: finalSets,
-        },
-      ],
-    };
-    await db.workoutSessions.add(session);
-    if (ghost.status !== 'none') {
-      await db.ghostRaces.add({
-        id: safeUUID(),
-        date: effectiveDate.toISOString(),
-        exerciseName,
-        didBeatGhost: ghost.status === 'ahead',
-        volumeDeltaKg: ghost.deltaKg,
-        beatenSetsCount: ghost.beatenSetsCount,
-        totalSetsCount: ghost.totalSetsCount,
-      });
-    }
-    setLiveIsland({ mode: 'none' });
-    await reloadAll();
-    showSuccess(`Saved ${finalSets.length} sets • ${Math.round(totalVolumeKg)} kg vol`);
-    onClose();
-  };
-
-  const discardWorkout = () => {
-    const snapshot = [...sets];
-    setLiveIsland({ mode: 'none' });
-    showUndo('Workout discarded', async () => {
-      const s: WorkoutSession = {
-        id: safeUUID(),
-        name: `${exerciseName} Restored`,
-        date: effectiveDate.toISOString(),
-        startedAt: effectiveDate.toISOString(),
-        completedAt: effectiveDate.toISOString(),
-        durationSeconds: Math.max(60, elapsedSec),
-        isCompleted: true,
-        notes: 'Restored',
-        exercises: [
-          {
-            id: safeUUID(),
-            exerciseName,
-            primaryMuscle: muscle,
-            orderIndex: 0,
-            sets: snapshot.map((x) => ({ ...x, isCompleted: true })),
-          },
-        ],
+    if (!completedSets.length || finishing.current) return;
+    finishing.current = true;
+    setSaving(true);
+    try {
+      const names = [...new Set(completedSets.map(set => set.exerciseName))];
+      const session: WorkoutSession = {
+        id: draft.id, name: names.length > 1 ? 'Live Workout' : `${names[0]} Live`,
+        date: new Date(draft.startedAt).toISOString(), startedAt: new Date(draft.startedAt).toISOString(),
+        completedAt: new Date().toISOString(), durationSeconds: Math.max(1, Math.floor((Date.now() - draft.startedAt) / 1000)),
+        isCompleted: true, notes: '',
+        exercises: names.map((name, index) => ({ id: `${draft.id}-${index}`, exerciseName: name,
+          primaryMuscle: inferMuscleGroup(name), orderIndex: index,
+          sets: completedSets.filter(set => set.exerciseName === name) })),
       };
-      await db.workoutSessions.add(s);
-    });
+      await db.transaction('rw', db.workoutSessions, db.ghostRaces, async () => {
+        await db.workoutSessions.put(session);
+        for (const name of names) {
+          const race = compareWithGhost(name, completedSets.filter(set => set.exerciseName === name), sessions, ghostKind);
+          if (race.status !== 'none') await db.ghostRaces.put({
+            id: `${draft.id}-${name}`, date: session.completedAt!, exerciseName: name,
+            didBeatGhost: race.status === 'ahead', volumeDeltaKg: race.deltaKg,
+            beatenSetsCount: race.beatenSetsCount, totalSetsCount: race.totalSetsCount,
+          });
+        }
+      });
+      clearWorkoutDraft();
+      setLiveIsland({ mode: 'none' });
+      await reloadAll();
+      showSuccess(`Saved ${completedSets.length} sets • ${Math.round(totalVolumeKg)} kg vol`);
+      onClose();
+    } catch {
+      finishing.current = false;
+      setSaving(false);
+      setSaveError('Could not finish saving. Your draft is kept; please try again.');
+    }
+  };
+  const discardWorkout = () => {
+    try { clearWorkoutDraft(); }
+    catch { setSaveError('Could not discard the saved draft. Please try again.'); return; }
+    finishing.current = true;
+    const snapshot = draftRef.current;
+    setLiveIsland({ mode: 'none' });
+    showUndo('Workout discarded', async () => { writeWorkoutDraft(snapshot); onRestore(); });
     onClose();
   };
 
@@ -231,7 +179,7 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
 
         <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-full bg-white/[0.08] border border-white/12">
           <button
-            onClick={() => setGymMode((g) => !g)}
+            onClick={() => updateDraft(value => ({ ...value, gymMode: !value.gymMode }))}
             className={`px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1 ${
               gymMode ? 'bg-amber-400 text-black' : 'text-white/85'
             }`}
@@ -244,16 +192,17 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
             </button>
           )}
           <button
-            disabled={completedSets.length === 0}
+            disabled={completedSets.length === 0 || saving}
             title={completedSets.length === 0 ? 'Complete a set before finishing' : undefined}
             onClick={() => void finishWorkout()}
             className="px-2.5 py-1 rounded-full text-xs font-black text-emerald-400"
           >
-            Finish
+            {saving ? 'Saving…' : 'Finish'}
           </button>
         </div>
       </div>
 
+      {saveError ? <p role="alert" className="px-4 pb-2 text-xs text-rose-300">{saveError}</p> : <p className="px-4 pb-2 text-[10px] text-white/50">Saved on this device · safe to lock or close</p>}
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto no-scrollbar px-4 space-y-4 pb-6">
         {/* Duration / Volume / Sets Done Bar */}
@@ -280,7 +229,7 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
               <span>Rest: {fmt(restRemaining)}</span>
             </div>
             <button
-              onClick={() => setRestRemaining(0)}
+              onClick={() => updateDraft(value => ({ ...value, restEndsAt: 0 }))}
               className="px-3 py-1 rounded-full bg-pink-500 text-black text-xs font-black flex items-center gap-1"
             >
               <SkipForward className="w-3.5 h-3.5" /> Skip
@@ -343,7 +292,7 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
               ]).map((opt) => (
                 <button
                   key={opt.k}
-                  onClick={() => setGhostKind(opt.k)}
+                  onClick={() => updateDraft(value => ({ ...value, ghostKind: opt.k }))}
                   className={`py-1.5 rounded-full text-[10px] font-bold transition ${
                     ghostKind === opt.k ? 'bg-white/15 text-white' : 'text-white/50'
                   }`}
@@ -404,6 +353,7 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
                       min={0}
                       max={1000}
                       step={2.5}
+                      aria-label={`Weight for set ${idx + 1}`}
                       value={set.weightKg}
                       onChange={(e) => updateSet(set.id, { weightKg: Math.max(0, Number(e.target.value) || 0) })}
                       className={`w-16 text-center rounded-xl bg-white/10 font-black text-white ${
@@ -478,8 +428,12 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
               <button
                 key={ex.name}
                 onClick={() => {
-                  setExerciseName(ex.name);
-                  setMuscle(inferMuscleGroup(ex.name));
+                  updateDraft(value => ({ ...value, exerciseName: ex.name, restEndsAt: 0,
+                    sets: value.sets.some(set => set.exerciseName === ex.name) ? value.sets : [...value.sets, {
+                      id: safeUUID(), setNumber: 1, exerciseName: ex.name, weightKg: ex.defaultWeightKg,
+                      reps: ex.defaultReps, timestamp: new Date().toISOString(), isCompleted: false,
+                      isPR: false, isWarmup: false, restSeconds: 60,
+                    }] }));
                   setShowAddExercise(false);
                 }}
                 className="w-full text-left px-3 py-2 rounded-xl hover:bg-white/10 text-xs font-bold flex justify-between"

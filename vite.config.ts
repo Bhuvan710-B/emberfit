@@ -14,10 +14,10 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: true,
       },
-      includeAssets: ['icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'],
+      includeAssets: ['emberfit-icon.svg', 'emberfit-180.png', 'emberfit-192.png', 'emberfit-512.png', 'emberfit-maskable.png'],
       manifest: {
-        name: "FitnessApp — Ember Companion",
-        short_name: "EmberFit",
+        name: "emberfit",
+        short_name: "emberfit",
         description: "Offline-first fitness, workouts, Ghost Lift, hydration, pantry & voice logging PWA.",
         theme_color: "#06070B",
         background_color: "#06070B",
@@ -27,13 +27,14 @@ export default defineConfig({
         start_url: "/?app",
         scope: "/",
         icons: [
-          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/emberfit-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/emberfit-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/emberfit-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
           {
-            src: "icon.svg",
+            src: "/emberfit-icon.svg",
             sizes: "any",
             type: "image/svg+xml",
-            purpose: "any maskable"
+            purpose: "any"
           }
         ]
       }
