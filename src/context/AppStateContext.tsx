@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { db, initializeDefaultsIfNeeded, safeUUID } from '../db/database';
 import type {
   FoodLog,
@@ -126,6 +126,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         await reloadAll();
       } catch (err) {
         console.error('Initialization error:', err);
+        setBannerError('Could not load saved data. Check that browser storage is enabled, then reload.');
       } finally {
         setReady(true);
       }
@@ -156,11 +157,19 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   };
 
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    const refresh = () => setClock(Date.now());
+    const timer = window.setInterval(refresh, 1000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', refresh); };
+  }, []);
+
   const effectiveDate = useMemo(() => {
-    const d = new Date();
+    const d = new Date(clock);
     d.setDate(d.getDate() + simulatedDayOffset);
     return d;
-  }, [simulatedDayOffset]);
+  }, [simulatedDayOffset, clock]);
 
   const effectiveDayKey = useMemo(() => startOfDayKey(effectiveDate), [effectiveDate]);
 
@@ -179,6 +188,21 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         .reduce((sum, f) => sum + f.calories, 0),
     [foodLogs, effectiveDayKey]
   );
+
+  const reminder = useRef({ minutes: 0, nextAt: 0 });
+  useEffect(() => {
+    const minutes = Number(localStorage.getItem('hydrationReminderMins') || 0);
+    if (minutes !== reminder.current.minutes) {
+      reminder.current = { minutes, nextAt: clock + minutes * 60000 };
+    }
+    if (!Number.isFinite(minutes) || minutes <= 0 || document.hidden || simulatedDayOffset !== 0) return;
+    if (clock >= reminder.current.nextAt) {
+      reminder.current.nextAt = clock + minutes * 60000;
+      if (todayWaterMl < (profile?.dailyWaterTargetMl ?? 3000)) {
+        setLiveIsland(previous => previous.mode === 'workout' ? previous : { mode: 'hydration', hydrationMessage: 'Time for a sip!' });
+      }
+    }
+  }, [clock, todayWaterMl, profile?.dailyWaterTargetMl, simulatedDayOffset]);
 
   const todaySets = useMemo(
     () =>

@@ -39,48 +39,19 @@ export const FuelAndStashView: React.FC<{ onAddMeal: () => void }> = ({ onAddMea
 
   const calTarget = profile?.dailyCalorieTarget ?? 2950;
   const proTarget = profile?.dailyProteinTargetGrams ?? 150;
-  const carbTarget = 440;
-  const fatTarget = 65;
+  const carbTarget = profile?.dailyCarbsTargetGrams ?? 250;
+  const fatTarget = profile?.dailyFatTargetGrams ?? 70;
 
   const remCal = Math.max(0, calTarget - totalCal);
   const remPro = Math.max(0, proTarget - totalPro);
   const availablePantry = supplies.filter((s) => s.currentQuantity > 0);
-  const recEgg = availablePantry.find((s) => s.name.toLowerCase().includes('egg') && s.currentQuantity >= 2);
-  const recChicken = availablePantry.find((s) => s.name.toLowerCase().includes('chicken'));
-  const recWhey = availablePantry.find((s) => /whey|protein/.test(s.name.toLowerCase()));
-
-  const smartRec =
-    remCal <= 50 && remPro <= 5
-      ? { title: 'Daily Nutrition Goal Hit!', desc: 'Ember is fully energized. Focus on rest & hydration.', cal: 0, pro: 0, item: null as SupplyItem | null }
-      : recChicken
-      ? { title: 'Chicken & Rice Plate', desc: `You need ${Math.round(remPro)}g protein. 150g Chicken + 1 cup Rice from your fridge & cupboard delivers 48g protein and 420 kcal.`, cal: 420, pro: 48, item: recChicken }
-      : recEgg
-      ? { title: '3 Boiled Eggs & Toast', desc: 'Clean bioavailable protein from your fridge: 19g protein, 215 kcal.', cal: 215, pro: 19, item: recEgg }
-      : recWhey
-      ? { title: 'Whey Protein Shake', desc: 'Fast recovery scoop from your cupboard: 25g protein, 120 kcal.', cal: 120, pro: 25, item: recWhey }
-      : { title: 'Chicken & Rice Plate', desc: `You need ${Math.round(remPro)}g protein. 150g Chicken + 1 cup Rice from your fridge & cupboard delivers 48g protein and 420 kcal.`, cal: 420, pro: 48, item: null as SupplyItem | null };
+  const recommended = availablePantry.find(item => item.proteinPerServing > 0) ?? availablePantry[0];
+  const smartRec = recommended
+    ? { title: `${recommended.name} Serving`, desc: `One serving from your pantry. Nutrition uses your saved per-serving values.`, cal: recommended.caloriesPerServing ?? 0, pro: recommended.proteinPerServing ?? 0, item: recommended }
+    : { title: 'Add ingredients to your pantry', desc: 'Add your food and nutrition values to get a pantry suggestion.', cal: 0, pro: 0, item: null };
 
   const quickLogSmartRec = async () => {
-    if (smartRec.item) {
-      await cookAndLog(smartRec.item);
-      return;
-    }
-    if (smartRec.cal <= 0) return;
-    const meal: FoodLog = {
-      id: safeUUID(),
-      name: smartRec.title,
-      mealType: 'Lunch',
-      calories: smartRec.cal,
-      proteinGrams: smartRec.pro,
-      carbsGrams: 45,
-      fatGrams: 8,
-      timestamp: effectiveDate.toISOString(),
-    };
-    await db.foodLogs.add(meal);
-    await reloadAll();
-    showUndo(`Logged ${smartRec.title}`, async () => {
-      await db.foodLogs.delete(meal.id);
-    });
+    if (smartRec.item) await cookAndLog(smartRec.item);
   };
 
   const shoppingItems = supplies.filter((s) => isInShoppingList(s, effectiveDate));
@@ -99,10 +70,10 @@ export const FuelAndStashView: React.FC<{ onAddMeal: () => void }> = ({ onAddMea
       id: safeUUID(),
       name: `${item.name} Serving`,
       mealType: 'Lunch',
-      calories: item.caloriesPerServing || 180,
-      proteinGrams: item.proteinPerServing || 20,
-      carbsGrams: item.carbsPerServing || 10,
-      fatGrams: item.fatPerServing || 5,
+      calories: item.caloriesPerServing ?? 0,
+      proteinGrams: item.proteinPerServing ?? 0,
+      carbsGrams: item.carbsPerServing ?? 0,
+      fatGrams: item.fatPerServing ?? 0,
       timestamp: effectiveDate.toISOString(),
     };
     await db.foodLogs.add(meal);
@@ -343,7 +314,8 @@ export const FuelAndStashView: React.FC<{ onAddMeal: () => void }> = ({ onAddMea
             {smartRec.pro > 0 && (
               <div className="flex justify-end">
                 <button
-                  onClick={() => void quickLogSmartRec()}
+                  disabled={!smartRec.item}
+                onClick={() => void quickLogSmartRec()}
                   className="px-4 py-2 rounded-full bg-[#6EE718] text-black text-xs font-black flex items-center gap-1.5"
                 >
                   <Plus className="w-3.5 h-3.5 stroke-[2.75]" /> Cook &amp; Log (+{smartRec.pro}g P)
@@ -461,13 +433,13 @@ export const FuelAndStashView: React.FC<{ onAddMeal: () => void }> = ({ onAddMea
                 <span>CHEF EMBER&apos;S MEAL SUGGESTION</span>
               </div>
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/25 text-emerald-400 text-[10px] font-bold">
-                IN PANTRY
+                {smartRec.item ? 'IN PANTRY' : 'PANTRY EMPTY'}
               </span>
             </div>
 
             <div>
               <div className="text-[17px] font-black text-white">
-                {smartRec.title === 'Chicken & Rice Plate' ? 'Grilled Chicken & Rice Bowl' : smartRec.title}
+                {smartRec.title}
               </div>
               <p className="text-xs text-white/65 leading-relaxed mt-1">
                 {smartRec.desc}
@@ -476,11 +448,12 @@ export const FuelAndStashView: React.FC<{ onAddMeal: () => void }> = ({ onAddMea
 
             <div className="flex items-center justify-between pt-0.5 gap-2">
               <div className="text-xs font-bold">
-                <span className="text-[#6EE718]">{smartRec.cal || 420} kcal</span>
+                <span className="text-[#6EE718]">{smartRec.cal} kcal</span>
                 <span className="text-white/40 mx-1.5">•</span>
-                <span className="text-[#38BDF8]">+{smartRec.pro || 48}g Protein</span>
+                <span className="text-[#38BDF8]">+{smartRec.pro}g Protein</span>
               </div>
               <button
+                disabled={!smartRec.item}
                 onClick={() => void quickLogSmartRec()}
                 className="px-3.5 py-1.5 rounded-full bg-[#6EE718] text-black text-xs font-black flex items-center gap-1.5 shrink-0"
               >

@@ -28,7 +28,7 @@ export const HydrationView: React.FC = () => {
   } = useAppState();
 
   const [intervalMins, setIntervalMins] = useState<number>(
-    () => parseInt(localStorage.getItem('hydrationReminderMins') || '60', 10)
+    () => parseInt(localStorage.getItem('hydrationReminderMins') || '0', 10)
   );
   const [selectedOrgan, setSelectedOrgan] = useState<'Brain & Focus' | 'Muscles & Power' | 'Kidneys'>('Brain & Focus');
   const [tiltDeg, setTiltDeg] = useState(0);
@@ -61,8 +61,7 @@ export const HydrationView: React.FC = () => {
     setIntervalMins(mins);
     localStorage.setItem('hydrationReminderMins', String(mins));
     if (mins > 0) {
-      setLiveIsland({ mode: 'hydration', hydrationMessage: 'Time for a sip!' });
-      showSuccess(`Reminder set: Every ${mins}m`);
+      showSuccess(`In-app reminder set: Every ${mins}m`);
     } else {
       setLiveIsland((prev) => (prev.mode === 'hydration' ? { mode: 'none' } : prev));
       showSuccess('Hydration reminders paused');
@@ -257,12 +256,13 @@ export const HydrationView: React.FC = () => {
       <div className="rounded-3xl border border-white/10 bg-[#0c0c0e] p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5 text-[11px] font-bold tracking-[0.12em] uppercase text-[#00D4FF]">
-            <Bell className="w-3.5 h-3.5" /> Hydration Reminders
+            <Bell className="w-3.5 h-3.5" /> In-app Reminders
           </div>
           <span className="px-2.5 py-0.5 rounded-full bg-white/[0.08] text-[10px] font-mono font-bold text-cyan-300">
             {intervalMins === 0 ? 'Off' : `Every ${intervalMins}m`}
           </span>
         </div>
+        <p className="text-xs text-white/50">Reminders appear while EmberFit is open. No locked-screen alerts.</p>
         <div className="grid grid-cols-5 gap-1.5">
           {[
             { label: 'Off', mins: 0 },

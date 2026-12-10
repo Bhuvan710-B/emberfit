@@ -139,7 +139,8 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
   };
 
   const finishWorkout = async () => {
-    const finalSets = completedSets.length > 0 ? completedSets : sets.map((s) => ({ ...s, isCompleted: true }));
+    if (completedSets.length === 0) return;
+    const finalSets = completedSets;
     const session: WorkoutSession = {
       id: safeUUID(),
       name: `${exerciseName} Live`,
@@ -243,6 +244,8 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
             </button>
           )}
           <button
+            disabled={completedSets.length === 0}
+            title={completedSets.length === 0 ? 'Complete a set before finishing' : undefined}
             onClick={() => void finishWorkout()}
             className="px-2.5 py-1 rounded-full text-xs font-black text-emerald-400"
           >
@@ -434,6 +437,7 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
                     </button>
 
                     <button
+                      aria-label={`${set.isCompleted ? 'Unmark' : 'Complete'} set ${idx + 1}`}
                       onClick={() => toggleSetComplete(set.id)}
                       className={`w-7 h-7 rounded-full border-2 flex items-center justify-center transition ${
                         set.isCompleted

@@ -58,6 +58,8 @@ interface AddedIngredient {
 }
 
 export const LogMealModal: React.FC<Props> = ({ supplies, effectiveDate, onClose, onSaved }) => {
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [mealType, setMealType] = useState<MealType>('Breakfast');
   const [mealName, setMealName] = useState('');
   const [search, setSearch] = useState('');
@@ -97,20 +99,22 @@ export const LogMealModal: React.FC<Props> = ({ supplies, effectiveDate, onClose
       {
         id: safeUUID(),
         name: s.name,
-        kcal: s.caloriesPerServing || 180,
-        pro: s.proteinPerServing || 20,
-        carbs: s.carbsPerServing || 5,
-        fat: s.fatPerServing || 4,
+        kcal: s.caloriesPerServing ?? 0,
+        pro: s.proteinPerServing ?? 0,
+        carbs: s.carbsPerServing ?? 0,
+        fat: s.fatPerServing ?? 0,
         supplyItemId: s.id,
         supplyUseAmt: useAmt,
       },
     ]);
   };
 
-  const canSave = added.length > 0 || mealName.trim().length > 0;
+  const canSave = added.length > 0 && !saving;
 
   const handleSave = async () => {
     if (!canSave) return;
+    setSaving(true);
+    setSaveError('');
     const cleanName =
       mealName.trim() ||
       (added.length > 0 ? added.slice(0, 2).map((a) => a.name).join(' & ') : `${mealType} Meal`);
@@ -119,28 +123,33 @@ export const LogMealModal: React.FC<Props> = ({ supplies, effectiveDate, onClose
       id: safeUUID(),
       name: cleanName,
       mealType,
-      calories: Math.round(totals.kcal || 350),
-      proteinGrams: Math.round(totals.pro || 25),
-      carbsGrams: Math.round(totals.carbs || 30),
-      fatGrams: Math.round(totals.fat || 10),
+      calories: Math.round(totals.kcal),
+      proteinGrams: Math.round(totals.pro),
+      carbsGrams: Math.round(totals.carbs),
+      fatGrams: Math.round(totals.fat),
       timestamp: effectiveDate.toISOString(),
     };
-    await db.foodLogs.add(meal);
-
-    for (const ing of added) {
-      if (ing.supplyItemId && ing.supplyUseAmt) {
-        const current = supplies.find((s) => s.id === ing.supplyItemId);
-        if (current) {
+    try {
+      await db.transaction('rw', db.foodLogs, db.supplyItems, async () => {
+        await db.foodLogs.add(meal);
+        for (const ing of added) {
+          if (!ing.supplyItemId || !ing.supplyUseAmt) continue;
+          const current = await db.supplyItems.get(ing.supplyItemId);
+          if (!current || current.currentQuantity < ing.supplyUseAmt) {
+            throw new Error('Not enough stock. Remove an ingredient or update your pantry.');
+          }
           await db.supplyItems.update(current.id, {
             currentQuantity: Math.max(0, Number((current.currentQuantity - ing.supplyUseAmt).toFixed(2))),
             lastUsedDate: effectiveDate.toISOString(),
           });
         }
-      }
-    }
+      });
+      onSaved(meal);
+      onClose();
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not save meal. Please try again.');
+    } finally { setSaving(false); }
 
-    onSaved(meal);
-    onClose();
   };
 
   return (
@@ -168,6 +177,8 @@ export const LogMealModal: React.FC<Props> = ({ supplies, effectiveDate, onClose
           </button>
         </div>
 
+        {saveError && <p role="alert" className="text-sm text-rose-300">{saveError}</p>}
+        <p className="text-xs text-white/50">Add ingredients to calculate and save your meal.</p>
         {/* Meal Type Pill Bar */}
         <div className="grid grid-cols-4 gap-1 p-1 rounded-full bg-[#242428] border border-white/[0.06]">
           {(['Breakfast', 'Lunch', 'Dinner', 'Snacks'] as MealType[]).map((t) => (
@@ -239,7 +250,7 @@ export const LogMealModal: React.FC<Props> = ({ supplies, effectiveDate, onClose
                   <div className="min-w-0">
                     <div className="text-xs font-bold text-white truncate">1 Serving {s.name}</div>
                     <div className="text-[10.5px] text-white/55 truncate">
-                      {formatQty(s.currentQuantity)} {s.unit} • {s.caloriesPerServing || 180} kcal • {s.proteinPerServing || 20}g P
+                      {formatQty(s.currentQuantity)} {s.unit} • {s.caloriesPerServing ?? 0} kcal • {s.proteinPerServing ?? 0}g P
                     </div>
                   </div>
                 </button>
