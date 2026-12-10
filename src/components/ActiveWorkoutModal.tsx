@@ -133,9 +133,9 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
           });
         }
       });
+      await reloadAll();
       clearWorkoutDraft();
       setLiveIsland({ mode: 'none' });
-      await reloadAll();
       showSuccess(`Saved ${completedSets.length} sets • ${Math.round(totalVolumeKg)} kg vol`);
       onClose();
     } catch {
@@ -150,7 +150,7 @@ export const ActiveWorkoutModal: React.FC<Props> = ({ config, onOpenVoice, onClo
     finishing.current = true;
     const snapshot = draftRef.current;
     setLiveIsland({ mode: 'none' });
-    showUndo('Workout discarded', async () => { writeWorkoutDraft(snapshot); onRestore(); });
+    showUndo('Workout discarded', async () => { writeWorkoutDraft(snapshot); finishing.current = false; onRestore(); });
     onClose();
   };
 

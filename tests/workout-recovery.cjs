@@ -66,6 +66,8 @@ await p.getByRole('button',{name:'Discard',exact:true}).last().click();
 await p.getByRole('button',{name:'Undo',exact:true}).click();
 await p.getByLabel('Weight for set 1',{exact:true}).waitFor();
 assert(await p.evaluate(k=>!!localStorage.getItem(k),key));
+await p.getByLabel('Weight for set 1',{exact:true}).fill('77');
+assert.equal((await p.evaluate(k=>JSON.parse(localStorage.getItem(k)),key)).sets[0].weightKg,77);
 console.log('PASS discard undo restores an active draft without fabricating completed sets');
 } finally { await ctx?.close();
  await fs.rm(profile,{recursive:true,force:true});
