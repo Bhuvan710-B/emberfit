@@ -1,5 +1,5 @@
 import React from 'react';
-import { StepCounter } from '../components/StepCounter';
+import { SleepTracker } from '../components/SleepTracker';
 import { motion } from 'framer-motion';
 import { Droplets, Dumbbell, Flame, Leaf } from 'lucide-react';
 import { useAppState } from '../context/AppStateContext';
@@ -201,7 +201,7 @@ export const TodayView: React.FC<Props> = ({
         </div>
       </motion.div>
 
-      <StepCounter />
+      <SleepTracker />
 
       {/* Quick Actions */}
       <div className="grid grid-cols-3 gap-2.5">

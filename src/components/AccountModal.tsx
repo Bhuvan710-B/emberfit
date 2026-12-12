@@ -45,6 +45,9 @@ export const AccountModal: React.FC<{ onClose: () => void }> = ({ onClose }) => 
 
   const exportJson = async () => {
     const payload = {
+      sleepLogs: await db.sleepLogs.toArray(),
+      sleepGoalHours: Number(localStorage.getItem('emberfit.sleep.goal') || 8),
+      pendingBedtime: localStorage.getItem('emberfit.sleep.pending'),
       exportedAt: new Date().toISOString(),
       dailySteps: Object.fromEntries(Object.keys(localStorage).filter(key => key.startsWith('emberfit.steps.')).map(key => [key.slice('emberfit.steps.'.length), Number(localStorage.getItem(key))])),
       preferences: Object.fromEntries(['weightUnit', 'waterUnit', 'emberPersonalityTone', 'hydrationReminderMins'].map(key => [key, localStorage.getItem(key)])),

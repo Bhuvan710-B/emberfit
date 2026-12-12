@@ -25,8 +25,8 @@ The installed name is **emberfit**. Downloading this repository gives you the so
 | Workout history | Save completed workouts and review past sessions |
 | Hydration | Quick water logs, daily progress and reminders while the app is open |
 | Meals & pantry | Ingredient-based meal logging, macros, inventory and shopping lists |
-| Steps | Foreground walking estimate or manual entry, with 7/30-day history |
-| Data export | Download your records, daily steps and preferences as JSON |
+| Sleep | Bedtime/wake buttons, editable review, manual entry, adjustable goal and 7/30-day history |
+| Data export | Download your records, sleep, legacy daily steps and preferences as JSON |
 
 <p align="center">
   <img src="public/screenshots/today-user.png" width="180" alt="Original iOS Today screen design reference" />
@@ -43,8 +43,8 @@ Active workouts save as you edit. Finishing writes the completed session before 
 
 ## Know the limits
 
-- Steps do **not** count while the phone is locked or the app is closed. Native system pedometer access is not available to this PWA.
-- Distance, calories and motion-based steps are estimates. Meal values depend on the selected ingredients and saved nutrition data.
+- Sleep records your entered time in bed, not automatically detected sleep or sleep stages. Bedtime survives closing/locking; review and save when you wake. Main sleep is grouped by wake-up date; missing nights are excluded from averages.
+- Calories are estimates. Meal values depend on the selected ingredients and saved nutrition data.
 - Rest timers catch up when you return; they do not promise a sound or notification while the app is closed.
 - Voice recognition, installation and screen wake-lock support vary by browser.
 - There is no server backup. Use the same device and browser/app to access your saved data.
@@ -95,3 +95,5 @@ Built with React, TypeScript, Vite, Tailwind CSS, Motion and Dexie.
 Cloudflare Pages builds the connected `main` branch automatically with `npm run build` and serves `dist/`. HTTPS is enabled. This static deployment needs no environment variables or private API keys. Never put secrets in `VITE_*` variables: they are included in browser code.
 
 See [AUDIT.md](AUDIT.md) for tested flows and known gaps. The [launch kit](LAUNCH.md) has two LinkedIn captions and phone-recording plans.
+
+Sleep checks: `npm run test:sleep` against a preview on port 5180 (or set `EMBERFIT_TEST_URL`). Covers offline restart, review/save, duplicate protection, goals and mobile layouts.

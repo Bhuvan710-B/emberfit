@@ -168,3 +168,5 @@ export interface ExerciseCatalogItem {
   defaultWeightKg: number;
   defaultReps: number;
 }
+
+export type SleepLog = { id: string; start: number; end: number; wakeDate: string };

@@ -1,0 +1,25 @@
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+(async()=>{const profile=await fs.mkdtemp(path.join(os.tmpdir(),'emberfit-sleep-'));let ctx;
+try{const open=async(offline=false)=>{ctx=await chromium.launchPersistentContext(profile,{headless:true,channel:process.env.CHROME_CHANNEL||'chrome',viewport:{width:390,height:844}});await ctx.setOffline(offline);const p=ctx.pages()[0];await p.goto(`${process.env.EMBERFIT_TEST_URL||'http://localhost:5180'}/?app`);return p;};
+let p=await open();let errors=[];p.on('pageerror',e=>errors.push(e.message));
+await p.getByRole('button',{name:'Going to bed',exact:true}).click();
+const bedtime=await p.evaluate(()=>localStorage.getItem('emberfit.sleep.pending'));assert.ok(bedtime);
+await p.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));await ctx.close();p=await open(true);
+await p.getByRole('button',{name:'I’m up',exact:true}).click();
+assert.equal(await p.evaluate(()=>localStorage.getItem('emberfit.sleep.pending')),bedtime);
+const fmt=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+const end=new Date(Date.now()-60000),start=new Date(end.getTime()-8*3600000);
+await p.getByLabel('Bedtime',{exact:true}).fill(fmt(start));await p.getByLabel('Wake time',{exact:true}).fill(fmt(end));
+await p.getByRole('button',{name:'Save sleep',exact:true}).click();await p.getByRole('button',{name:'Going to bed',exact:true}).waitFor();
+assert.equal(await p.evaluate(()=>localStorage.getItem('emberfit.sleep.pending')),null);
+await p.getByLabel('Sleep goal').selectOption('7.5');await p.reload();assert.equal(await p.getByLabel('Sleep goal').inputValue(),'7.5');
+await p.getByRole('button',{name:'Log sleep manually',exact:true}).click();await p.getByLabel('Bedtime',{exact:true}).fill(fmt(start));await p.getByLabel('Wake time',{exact:true}).fill(fmt(end));await p.getByRole('button',{name:'Save sleep',exact:true}).click();await p.getByRole('alert').filter({hasText:'already covers'}).waitFor();await p.getByRole('button',{name:'Cancel',exact:true}).click();
+for(const width of [320,390,430]){await p.setViewportSize({width,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);}
+await p.getByRole('button',{name:'30D',exact:true}).click();assert.equal(await p.locator('.sleep-chart > button').count(),30);
+await p.screenshot({path:'/private/tmp/emberfit-sleep-mobile.png',fullPage:true});
+assert.deepEqual(errors,[]);console.log('PASS bedtime survives offline browser restart; review/save, duplicate protection, goal persistence, 7/30-day history, mobile widths');
+}finally{if(ctx)await ctx.close();await fs.rm(profile,{recursive:true,force:true});}})().catch(e=>{console.error(e);process.exit(1)});

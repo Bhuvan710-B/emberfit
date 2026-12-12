@@ -1,3 +1,4 @@
+import type { SleepLog } from '../types/models';
 import Dexie, { type Table } from 'dexie';
 import type {
   UserProfile,
@@ -9,6 +10,7 @@ import type {
 } from '../types/models';
 
 export class EmberFitDB extends Dexie {
+  sleepLogs!: Table<SleepLog, string>;
   userProfiles!: Table<UserProfile, string>;
   workoutSessions!: Table<WorkoutSession, string>;
   waterLogs!: Table<WaterLog, string>;
@@ -26,6 +28,7 @@ export class EmberFitDB extends Dexie {
       supplyItems: 'id, name, category, storageLocation, addedDate',
       ghostRaces: 'id, date, exerciseName',
     });
+    this.version(2).stores({ sleepLogs: 'id, &wakeDate, start, end' });
   }
 }
 
