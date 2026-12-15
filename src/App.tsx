@@ -206,9 +206,9 @@ const AppShell: React.FC = () => {
         {showMeal && (
           <LogMealModal key="meal" supplies={supplies} effectiveDate={effectiveDate}
             onClose={() => setShowMeal(false)}
-            onSaved={async (meal) => {
+            onSaved={async (meal, undo) => {
               await reloadAll();
-              showUndo(`Logged ${meal.name}`, async () => { await db.foodLogs.delete(meal.id); });
+              showUndo(`Logged ${meal.name}`, undo);
             }}
           />
         )}

@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test:recovery": "node tests/workout-recovery.cjs",
-    "test:sleep": "node tests/sleep-tracker.cjs"
+    "test:sleep": "node tests/sleep-tracker.cjs",
+    "test:meal": "node tests/meal-undo.cjs"
   },
   "dependencies": {
     "dexie": "^4.0.10",
@@ -27,5 +28,10 @@
     "typescript": "~5.7.2",
     "vite": "^6.0.0",
     "vite-plugin-pwa": "^0.21.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": "15.0.5"
+    }
   }
 }

@@ -234,11 +234,15 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const triggerUndo = useCallback(async () => {
     if (!undoBanner) return;
-    await undoBanner.undo();
-    setUndoBanner(null);
-    await reloadAll();
-    showSuccess('Action undone');
-  }, [undoBanner, reloadAll, showSuccess]);
+    try {
+      await undoBanner.undo();
+      setUndoBanner(null);
+      await reloadAll();
+      showSuccess('Action undone');
+    } catch (error) {
+      showError(error instanceof Error ? error.message : 'Could not undo. Please try again.');
+    }
+  }, [undoBanner, reloadAll, showSuccess, showError]);
 
   const logWater = useCallback(
     async (amountMl: number) => {

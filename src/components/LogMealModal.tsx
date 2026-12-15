@@ -8,7 +8,7 @@ interface Props {
   supplies: SupplyItem[];
   effectiveDate: Date;
   onClose: () => void;
-  onSaved: (meal: FoodLog) => void;
+  onSaved: (meal: FoodLog, undo: () => Promise<void>) => void;
 }
 
 type FoodCategory = 'Proteins' | 'Carbs & Grains' | 'Fats & Dairy' | 'Veggies & Fruit';
@@ -144,7 +144,20 @@ export const LogMealModal: React.FC<Props> = ({ supplies, effectiveDate, onClose
           });
         }
       });
-      onSaved(meal);
+      onSaved(meal, async () => {
+        await db.transaction('rw', db.foodLogs, db.supplyItems, async () => {
+          if (!await db.foodLogs.get(meal.id)) return;
+          for (const ing of added) {
+            if (!ing.supplyItemId || !ing.supplyUseAmt) continue;
+            const current = await db.supplyItems.get(ing.supplyItemId);
+            if (!current) throw new Error('Restore the deleted pantry item before undoing this meal.');
+            await db.supplyItems.update(current.id, {
+              currentQuantity: Number((current.currentQuantity + ing.supplyUseAmt).toFixed(2)),
+            });
+          }
+          await db.foodLogs.delete(meal.id);
+        });
+      });
       onClose();
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Could not save meal. Please try again.');
